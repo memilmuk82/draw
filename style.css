@@ -1,16 +1,14 @@
-/* UEFA Champions League Theme Stylesheet */
+/* UEFA Champions League Seed-Based Draw Stylesheet */
 body {
   font-family: 'Noto Sans KR', 'Inter', sans-serif;
   background: radial-gradient(circle at center, #0b1536 0%, #030712 100%);
   background-attachment: fixed;
 }
 
-/* 3D Perspective & Animations */
 .perspective-1000 {
   perspective: 1000px;
 }
 
-/* UEFA Starfield Background Glows */
 .star-glow-indigo {
   box-shadow: 0 0 40px rgba(99, 102, 241, 0.25), inset 0 0 20px rgba(99, 102, 241, 0.15);
 }
@@ -19,7 +17,7 @@ body {
   box-shadow: 0 0 30px rgba(245, 158, 11, 0.4), 0 0 10px rgba(245, 158, 11, 0.2);
 }
 
-/* 3D Capsule Open Animation Styles */
+/* 3D Capsule Open Animation */
 .capsule-half-left {
   transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1);
   transform-origin: left center;
@@ -38,7 +36,6 @@ body {
   opacity: 0.5;
 }
 
-/* 3D Ticket / Paper Card Reveal Animation */
 .card-reveal {
   transform: scale(0.2) rotateX(-90deg);
   opacity: 0;
@@ -65,7 +62,6 @@ body {
   background: rgba(245, 158, 11, 0.5);
 }
 
-/* Orbit Lines Effect */
 .orbit-line {
   border: 1px solid rgba(99, 102, 241, 0.05);
   border-radius: 50%;
