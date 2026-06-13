@@ -1,0 +1,77 @@
+/* UEFA Champions League Theme Stylesheet */
+body {
+  font-family: 'Noto Sans KR', 'Inter', sans-serif;
+  background: radial-gradient(circle at center, #0b1536 0%, #030712 100%);
+  background-attachment: fixed;
+}
+
+/* 3D Perspective & Animations */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+/* UEFA Starfield Background Glows */
+.star-glow-indigo {
+  box-shadow: 0 0 40px rgba(99, 102, 241, 0.25), inset 0 0 20px rgba(99, 102, 241, 0.15);
+}
+
+.gold-glow {
+  box-shadow: 0 0 30px rgba(245, 158, 11, 0.4), 0 0 10px rgba(245, 158, 11, 0.2);
+}
+
+/* 3D Capsule Open Animation Styles */
+.capsule-half-left {
+  transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1);
+  transform-origin: left center;
+}
+.capsule-half-right {
+  transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1);
+  transform-origin: right center;
+}
+
+.capsule-wrapper.open .capsule-half-left {
+  transform: translateX(-90px) rotateY(-70deg) scale(0.8);
+  opacity: 0.5;
+}
+.capsule-wrapper.open .capsule-half-right {
+  transform: translateX(90px) rotateY(70deg) scale(0.8);
+  opacity: 0.5;
+}
+
+/* 3D Ticket / Paper Card Reveal Animation */
+.card-reveal {
+  transform: scale(0.2) rotateX(-90deg);
+  opacity: 0;
+  transition: transform 1.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.8s ease;
+}
+
+.capsule-wrapper.open .card-reveal {
+  transform: scale(1) rotateX(0deg);
+  opacity: 1;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.3);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(245, 158, 11, 0.2);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.5);
+}
+
+/* Orbit Lines Effect */
+.orbit-line {
+  border: 1px solid rgba(99, 102, 241, 0.05);
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
