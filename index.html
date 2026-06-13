@@ -3,181 +3,202 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>🏆 UEFA Champions League 스타일 시드 조 추첨기</title>
+  <title>🏆 UEFA Champions League Draw Ceremony</title>
   <!-- Tailwind CSS v3 CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800;900&family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
   <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- Custom Styles -->
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="min-h-screen text-slate-100 flex flex-col justify-between overflow-x-hidden relative">
+<body class="min-h-screen text-slate-100 flex flex-col justify-between overflow-x-hidden relative bg-slate-950">
 
-  <!-- Celestial orbits background -->
-  <div class="orbit-line w-[600px] h-[600px]"></div>
-  <div class="orbit-line w-[900px] h-[900px]"></div>
-  <div class="orbit-line w-[1200px] h-[1200px]"></div>
+  <!-- Stadium Lights -->
+  <div class="stadium-light-left"></div>
+  <div class="stadium-light-right"></div>
 
   <!-- Confetti Layer -->
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[100] w-full h-full"></canvas>
 
-  <!-- Header -->
-  <header class="py-6 px-8 flex justify-between items-center border-b border-indigo-950 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40">
-    <div class="flex items-center space-x-3 select-none">
-      <div id="app-logo" class="w-12 h-12 bg-gradient-to-tr from-amber-500 via-yellow-400 to-amber-600 rounded-2xl flex items-center justify-center text-slate-950 text-2xl shadow-lg cursor-pointer transform hover:scale-105 active:scale-95 transition-all">
-        <i class="fa-solid fa-trophy"></i>
+  <!-- Header / Top Broadcast Banner -->
+  <header class="py-5 px-8 flex justify-between items-center border-b border-white/5 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="flex items-center space-x-4 select-none">
+      <div id="app-logo" class="w-11 h-11 bg-gradient-to-tr from-indigo-500 to-indigo-900 rounded-xl flex items-center justify-center text-white text-xl shadow-lg cursor-pointer hover:scale-105 active:scale-95 transition-all border border-indigo-500/20">
+        <i class="fa-solid fa-star-and-crescent"></i>
       </div>
       <div>
-        <h1 id="app-title" class="text-2xl font-black bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-500 bg-clip-text text-transparent cursor-pointer tracking-tight">
+        <h1 id="app-title" class="text-xl font-black text-white tracking-widest text-cinematic cursor-pointer">
           UEFA CHAMPIONS LEAGUE DRAW
         </h1>
-        <p class="text-[10px] text-amber-500/80 font-black tracking-widest uppercase">Seed-Based Presenter Allocation Ceremony</p>
+        <div class="flex items-center gap-2 text-[10px] text-amber-500/80 font-black tracking-widest uppercase">
+          <span>Official Live Ceremony</span>
+          <span class="w-1 h-1 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="ceremony-mode-indicator">Individual Mode</span>
+        </div>
       </div>
     </div>
-    <div class="flex items-center space-x-3">
-      <button id="toggle-sound-btn" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors border border-slate-700" title="음소거 토글">
+    
+    <!-- Top Draw Status & Controls -->
+    <div class="flex items-center space-x-4">
+      <div class="text-right hidden md:block">
+        <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Draw Progress</div>
+        <div class="text-xs font-mono font-bold text-amber-400" id="draw-progress-text">0 / 32 Assigned</div>
+      </div>
+      
+      <!-- Audio Toggle -->
+      <button id="toggle-sound-btn" class="w-10 h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 flex items-center justify-center transition-colors border border-white/5" title="음소거 토글">
         <i class="fa-solid fa-volume-high"></i>
+      </button>
+
+      <!-- Manage Console Gear Button (Visible to Teacher) - Hidden for secrecy -->
+      <button id="open-console-btn" class="hidden w-10 h-10 rounded-xl bg-indigo-950 hover:bg-indigo-900 text-indigo-300 items-center justify-center transition-colors border border-indigo-500/20" title="Roster & Rigging Console">
+        <i class="fa-solid fa-sliders"></i>
       </button>
     </div>
   </header>
 
-  <!-- Main Grid -->
-  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8 z-10">
+  <!-- Sub-Header Control Bar -->
+  <div class="bg-slate-950/60 border-b border-white/5 py-3 px-8 backdrop-blur-md flex flex-wrap items-center justify-between gap-4 z-30 relative">
+    <!-- Mode Selector Tabs -->
+    <div class="flex items-center space-x-2 bg-slate-900/80 p-1 rounded-xl border border-white/5">
+      <button id="mode-student-btn" class="px-4 py-1.5 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow">
+        개인 발표 순서 추첨 (Individual)
+      </button>
+      <button id="mode-division-btn" class="px-4 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">
+        분단 조 추첨 (Group)
+      </button>
+    </div>
+
+    <!-- Individual Mode Draw Limit Wrapper -->
+    <div id="individual-draw-limit-wrapper" class="flex items-center space-x-3">
+      <span class="text-xs text-indigo-300 font-black uppercase tracking-wider">추출 발표자 수:</span>
+      <select id="individual-draw-limit" class="bg-slate-900 border border-white/10 text-slate-200 rounded-lg px-2.5 py-1 text-xs focus:border-amber-400 focus:outline-none">
+        <option value="1">1명</option>
+        <option value="2">2명</option>
+        <option value="3">3명</option>
+        <option value="4">4명</option>
+        <option value="5">5명</option>
+        <option value="8">8명</option>
+        <option value="10">10명</option>
+        <option value="16">16명</option>
+        <option value="24">24명</option>
+        <option value="32">32명</option>
+      </select>
+    </div>
+
+    <!-- Group Count Selection (Hidden by default, shown in Group Mode) -->
+    <div id="draw-count-control-wrapper" class="hidden flex flex-wrap items-center gap-4">
+      <div class="flex items-center space-x-2">
+        <span class="text-xs text-indigo-300 font-black uppercase tracking-wider">조 개수:</span>
+        <div class="flex bg-slate-900/80 p-1 rounded-xl border border-white/5">
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all bg-amber-500 text-slate-950 shadow" data-count="1">1</button>
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200" data-count="2">2</button>
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200" data-count="3">3</button>
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200" data-count="4">4</button>
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200" data-count="5">5</button>
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200" data-count="6">6</button>
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200" data-count="7">7</button>
+          <button class="count-btn px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200" data-count="8">8</button>
+        </div>
+      </div>
+      
+      <div class="flex items-center space-x-2">
+        <span class="text-xs text-indigo-300 font-black uppercase tracking-wider">조별 인원 수:</span>
+        <select id="group-member-count" class="bg-slate-900 border border-white/10 text-slate-200 rounded-lg px-2.5 py-1 text-xs focus:border-amber-400 focus:outline-none">
+          <option value="1">1명 (1시드만)</option>
+          <option value="2">2명 (2시드까지)</option>
+          <option value="3">3명 (3시드까지)</option>
+          <option value="4" selected>4명 (4시드까지)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Extra controls (Exclude drawn, Reset history) -->
+    <div class="flex items-center space-x-4">
+      <label class="flex items-center space-x-2 cursor-pointer select-none text-xs text-slate-300">
+        <input type="checkbox" id="exclude-winners" checked class="w-4 h-4 rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-indigo-500">
+        <span>중복 추첨 방지</span>
+      </label>
+      <button id="reset-history-btn" class="px-3.5 py-1.5 bg-slate-900 hover:bg-red-950/30 hover:text-red-400 text-slate-400 border border-white/5 font-bold rounded-xl text-xs transition-all flex items-center gap-1">
+        <i class="fa-solid fa-arrow-rotate-left text-[10px]"></i>
+        <span>배정 초기화 (Reset)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Television Stage Layout (3 columns) -->
+  <main class="flex-grow max-w-[1600px] w-full mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-4 gap-6 z-10">
     
-    <!-- Left: Stage & Bowl -->
+    <!-- Left Column: Available Teams / Students (1 Col) -->
+    <div class="lg:col-span-1 flex flex-col space-y-4">
+      <div class="broadcast-panel rounded-2xl p-5 flex flex-col h-[520px] justify-between">
+        <div class="flex flex-col h-full">
+          <h2 class="text-xs font-black tracking-widest text-indigo-300 uppercase mb-3 flex items-center justify-between border-b border-white/5 pb-2">
+            <span>대기 리스트 (Available)</span>
+            <span class="text-[10px] bg-indigo-950/80 px-2 py-0.5 rounded font-mono text-indigo-400 border border-indigo-500/20" id="available-counter">0</span>
+          </h2>
+          <div class="flex-grow overflow-y-auto pr-1 space-y-2" id="available-teams-list">
+            <!-- List of available team cards -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Column: Draw Stage (2 Cols) -->
     <div class="lg:col-span-2 flex flex-col space-y-6">
-      <div class="bg-slate-950/60 backdrop-blur-md border border-indigo-950 rounded-3xl p-8 shadow-2xl flex-grow flex flex-col justify-between relative overflow-hidden star-glow-indigo">
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600/5 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="broadcast-panel rounded-3xl p-6 flex-grow flex flex-col justify-between relative overflow-hidden">
         
-        <!-- Controls & Options Header -->
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 z-10">
-          <div class="flex flex-col gap-2">
-            
-            <!-- Mode Toggle -->
-            <div class="flex items-center space-x-2">
-              <span class="text-slate-300 font-bold text-xs"><i class="fa-solid fa-layer-group mr-2 text-amber-400"></i>추첨 방식:</span>
-              <div class="inline-flex rounded-xl bg-slate-900/80 p-1 border border-indigo-950">
-                <button id="mode-student-btn" class="px-4 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow">학생 개인 (발표 순서)</button>
-                <button id="mode-division-btn" class="px-4 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">분단 조 추첨 (시드 순차)</button>
-              </div>
-            </div>
-
-            <!-- Group Count Selector (UCL Division Mode Only) -->
-            <div class="flex items-center space-x-2 hidden" id="draw-count-control-wrapper">
-              <span class="text-slate-300 font-bold text-xs"><i class="fa-solid fa-users-viewfinder mr-2 text-amber-400"></i>편성 조 개수:</span>
-              <div class="inline-flex rounded-xl bg-slate-900/80 p-1 border border-indigo-950 flex-wrap gap-1">
-                <button data-count="1" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all bg-amber-500 text-slate-950 shadow">1조</button>
-                <button data-count="2" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">2조</button>
-                <button data-count="3" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">3조</button>
-                <button data-count="4" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">4조</button>
-                <button data-count="5" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">5조</button>
-                <button data-count="6" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">6조</button>
-                <button data-count="7" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">7조</button>
-                <button data-count="8" class="count-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200">8조</button>
-              </div>
-            </div>
-
-          </div>
-          
-          <div class="text-xs text-slate-400 font-semibold flex items-center gap-1.5 bg-slate-900/40 px-3 py-1.5 rounded-lg border border-indigo-950">
-            <input type="checkbox" id="exclude-winners" class="rounded border-indigo-900 bg-slate-950 text-amber-500 focus:ring-amber-500" checked>
-            <label for="exclude-winners" class="cursor-pointer select-none">한 번 뽑힌 대상 제외</label>
+        <!-- Live Active Seed Stage Banner -->
+        <div class="flex justify-center z-10">
+          <div id="active-draw-step-banner" class="px-5 py-1.5 bg-indigo-950/40 border border-indigo-500/20 text-indigo-300 font-bold rounded-full text-[11px] uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-trophy text-amber-500 animate-pulse"></i>
+            <span>Draw Status Loading</span>
           </div>
         </div>
 
-        <!-- Glass Bowl Physics Container -->
-        <div class="my-auto py-4 relative z-10 flex flex-col items-center">
-          <!-- Live Active Seed Stage Banner -->
-          <div id="active-draw-step-banner" class="mb-4 px-6 py-2 bg-indigo-950/60 border border-indigo-500/20 text-indigo-300 font-bold rounded-full text-xs shadow-inner flex items-center gap-2">
-            <i class="fa-solid fa-bullhorn text-amber-400 animate-bounce"></i>
-            <span>추첨 준비 완료</span>
-          </div>
-
-          <canvas id="glass-bowl-canvas" width="360" height="280" class="block"></canvas>
-          <span class="text-[10px] uppercase font-bold tracking-widest text-indigo-400 mt-2">Official UCL Glass Bowl</span>
+        <!-- Glass Bowl Physics Container (Centerpiece) -->
+        <div class="my-auto py-2 relative z-10 flex flex-col items-center">
+          <canvas id="glass-bowl-canvas" width="360" height="260" class="block"></canvas>
+          <span class="text-[9px] uppercase font-black tracking-widest text-indigo-400/60 mt-1">UEFA Glass Draw Bowl</span>
         </div>
 
-        <!-- Trigger Buttons -->
-        <div class="mt-6 flex flex-col sm:flex-row gap-4 items-center justify-center z-10">
-          <button id="spin-btn" class="w-full sm:w-72 py-4 px-8 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-black text-lg rounded-2xl shadow-lg transform hover:-translate-y-0.5 active:translate-y-0.5 transition-all flex items-center justify-center gap-3 border border-yellow-300/30">
+        <!-- Draw controls -->
+        <div class="mt-4 flex flex-col sm:flex-row gap-4 items-center justify-center z-10">
+          <button id="spin-btn" class="w-full sm:w-64 py-4 px-6 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-sm rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 border border-indigo-500/30 tracking-widest uppercase">
             <i class="fa-solid fa-play"></i>
-            <span>조 추첨 개시 (Draw Now)</span>
-          </button>
-          <button id="reset-history-btn" class="w-full sm:w-auto px-6 py-4 bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-sm rounded-2xl border border-indigo-950/80 transition-colors flex items-center justify-center gap-2" title="이미 뽑힌 학생 초기화">
-            <i class="fa-solid fa-rotate-right"></i>
-            <span>배정 초기화</span>
+            <span>조 추첨 개시 (Draw Ball)</span>
           </button>
         </div>
 
       </div>
     </div>
 
-    <!-- Right: Seed Roster Management -->
-    <div class="lg:col-span-1 flex flex-col space-y-6">
-      <div class="bg-slate-950/60 backdrop-blur-md border border-indigo-950 rounded-3xl p-6 shadow-2xl flex flex-col h-full justify-between star-glow-indigo">
-        <div>
-          <!-- Title & Total Counter -->
-          <div class="flex justify-between items-center mb-4">
-            <h2 class="text-lg font-bold flex items-center gap-2 text-amber-400">
-              <i class="fa-solid fa-users"></i>
-              <span>추첨 명단 설정</span>
-            </h2>
-            <span class="text-xs bg-amber-500/10 text-amber-300 font-semibold px-2 py-0.5 rounded-full border border-amber-500/20">
-              총 <span id="body-student-count">0</span>명
-            </span>
-          </div>
-
-          <!-- Seed Tab Controls -->
-          <div class="grid grid-cols-4 gap-1 p-1 bg-slate-900 rounded-xl border border-indigo-950 mb-3" id="seed-tab-wrapper">
-            <button data-seed="1" class="seed-tab-btn py-1.5 text-[11px] font-black rounded-lg transition-all bg-indigo-600 text-white shadow">시드 1</button>
-            <button data-seed="2" class="seed-tab-btn py-1.5 text-[11px] font-black rounded-lg transition-all text-slate-400 hover:text-slate-200">시드 2</button>
-            <button data-seed="3" class="seed-tab-btn py-1.5 text-[11px] font-black rounded-lg transition-all text-slate-400 hover:text-slate-200">시드 3</button>
-            <button data-seed="4" class="seed-tab-btn py-1.5 text-[11px] font-black rounded-lg transition-all text-slate-400 hover:text-slate-200">시드 4</button>
-          </div>
-
-          <!-- Add Form -->
-          <div class="space-y-3">
-            <div>
-              <label class="block text-[9px] font-black text-amber-500 mb-1 uppercase" id="input-seed-label">현재 시드 1 등록 (줄바꿈/쉼표 구분)</label>
-              <textarea id="bulk-names-input" rows="3" class="w-full bg-slate-900/60 border border-indigo-950 text-slate-50 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20 focus:outline-none rounded-xl p-3 text-xs resize-none transition-all placeholder:text-slate-700" placeholder="명단 입력..."></textarea>
-            </div>
-            
-            <div class="flex gap-2">
-              <button id="add-names-btn" class="flex-1 py-2 px-4 bg-indigo-900 hover:bg-indigo-800 text-white font-bold rounded-xl text-xs transition-all flex items-center justify-center gap-2 border border-indigo-800/40">
-                <i class="fa-solid fa-plus"></i>등록 추가
-              </button>
-              <button id="reset-roster-btn" class="px-4 py-2 bg-slate-900 hover:bg-red-950/50 text-slate-400 hover:text-red-200 border border-indigo-950 font-bold rounded-xl text-xs transition-all flex items-center justify-center gap-1.5" title="모든 명단 삭제">
-                <i class="fa-solid fa-trash-can"></i>비우기
-              </button>
-            </div>
+    <!-- Right Column: Live Draw Info / Stats Summary (1 Col) -->
+    <div class="lg:col-span-1 flex flex-col space-y-4">
+      <div class="broadcast-panel rounded-2xl p-5 flex flex-col h-[520px] justify-between">
+        <div class="flex flex-col h-full">
+          <h2 class="text-xs font-black tracking-widest text-indigo-300 uppercase mb-3 flex items-center justify-between border-b border-white/5 pb-2">
+            <span>실시간 추첨 로그 (History)</span>
+            <i class="fa-solid fa-rectangle-list text-[10px] text-indigo-400"></i>
+          </h2>
+          <!-- Live Draw History list -->
+          <div class="flex-grow overflow-y-auto pr-1 space-y-2 text-xs" id="ucl-draw-history-log">
+            <!-- Drawn items printed here -->
+            <div class="text-slate-600 italic py-10 text-center">추첨 이력이 없습니다.</div>
           </div>
         </div>
-
-        <!-- Roster view list -->
-        <div class="mt-6 flex-grow flex flex-col min-h-[160px]">
-          <div class="flex justify-between items-center mb-2">
-            <span class="text-xs font-bold text-slate-400" id="roster-view-title">시드 1 등록 리스트</span>
-            <button id="load-sample-btn" class="text-xs text-amber-400 hover:text-amber-300 underline font-semibold flex items-center gap-1">
-              <i class="fa-solid fa-wand-magic-sparkles"></i>샘플 로드
-            </button>
-          </div>
-          <div class="flex-grow rounded-xl bg-slate-900/40 border border-indigo-950/60 p-3 h-40 overflow-y-auto" id="students-badge-container">
-            <!-- Badges dynamically rendered -->
-          </div>
-        </div>
-
       </div>
     </div>
 
   </main>
 
-  <!-- Bottom: Groups Board or Presenter Timeline -->
-  <section class="max-w-7xl w-full mx-auto px-4 pb-12 z-10">
-    <div class="border-t border-indigo-950/80 pt-8">
+  <!-- Bottom Area: Group stage boards (A-H Grid) or Presentation Timelines -->
+  <section class="max-w-[1600px] w-full mx-auto px-6 pb-12 z-10">
+    <div class="border-t border-white/5 pt-8">
       <div id="board-section-title" class="flex items-center gap-2 mb-6">
         <!-- Title dynamically changed -->
       </div>
@@ -188,8 +209,11 @@
   </section>
 
   <!-- Footer -->
-  <footer class="py-6 text-center text-xs text-slate-600 border-t border-indigo-950 bg-slate-950/80">
-    <p>© 2026 UEFA Champions League Presenter Selection. Designed for Teachers.</p>
+  <footer class="py-5 text-center text-[10px] text-slate-600 border-t border-white/5 bg-slate-950/80 space-y-1">
+    <p>© 2026 UEFA Champions League Presenter Allocation. Designed for Teachers. <button id="secret-console-trigger-btn" class="ml-1.5 text-slate-800 hover:text-indigo-500/50 transition-colors" title="Settings"><i class="fa-solid fa-key text-[10px]"></i></button></p>
+    <p class="opacity-50 text-[9px]">
+      본 서비스는 '한국교육학술정보원'의 <a href="https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13383114&menuNo=200026" target="_blank" class="hover:underline">학교안심 오카리나 R</a> 폰트를 사용하고 있으며, 이는 <a href="https://gongu.copyright.or.kr/gongu/main/main.do" target="_blank" class="hover:underline">공유마당</a>을 통해 Open Font License(OFL) 하에 배포됩니다.
+    </p>
   </footer>
 
   <!-- 3D Capsule Open Overlay Modal -->
@@ -221,46 +245,103 @@
     </div>
   </div>
 
-  <!-- Secret Rigging Console Modal -->
-  <div id="rigging-modal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden items-center justify-center p-4">
-    <div class="bg-slate-950 border border-indigo-950 rounded-3xl p-6 max-w-4xl w-full shadow-2xl relative">
-      <button id="close-rigging-modal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-100 text-lg">
+  <!-- Unified Teacher Roster & Rigging Console Modal -->
+  <div id="console-modal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="bg-slate-950 border border-indigo-950 rounded-3xl p-6 max-w-5xl w-full shadow-2xl relative overflow-y-auto max-h-[90vh]">
+      <button id="close-console-btn" class="absolute top-4 right-4 text-slate-400 hover:text-slate-100 text-lg">
         <i class="fa-solid fa-xmark"></i>
       </button>
       
       <div class="flex items-center gap-2 mb-4">
-        <i class="fa-solid fa-user-secret text-amber-500 text-2xl"></i>
-        <h3 class="text-lg font-black text-slate-100">조 × 시드 배정 매트릭스 (UEFA Rigging Console)</h3>
+        <i class="fa-solid fa-sliders text-amber-500 text-2xl"></i>
+        <h3 class="text-lg font-black text-slate-100 uppercase tracking-widest">UEFA Draw Console (교사용 설정 및 조작)</h3>
       </div>
-      <p class="text-xs text-slate-400 mb-4 leading-relaxed">
-        각 조(Group A~H)와 시드(1~4)의 칸에 당첨될 학생을 **비밀리에 강제 지정**할 수 있습니다. 칸마다 드롭다운을 열어 해당 시드의 학생을 선점해 두세요. 지정하지 않은 칸은 정상 랜덤으로 작동합니다.
-      </p>
+      
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <!-- Roster Settings Column -->
+        <div class="md:col-span-1 bg-slate-900/60 p-4 rounded-2xl border border-indigo-950">
+          <div class="flex justify-between items-center mb-3">
+            <h4 class="text-sm font-bold text-amber-400"><i class="fa-solid fa-list-check mr-1.5"></i>명단 설정</h4>
+            <span class="text-xs text-slate-400 font-mono" id="console-total-counter">Total: 0</span>
+          </div>
 
-      <!-- Matrix Selection Table Wrapper -->
-      <div class="overflow-x-auto rounded-xl border border-indigo-950 max-h-[420px] bg-slate-900">
-        <table class="w-full border-collapse text-left text-xs text-slate-300">
-          <thead>
-            <tr class="border-b border-indigo-950 bg-slate-950">
-              <th class="p-3 font-bold text-slate-200">조 (Groups)</th>
-              <th class="p-3 font-bold text-amber-400">👑 시드 1 (조장)</th>
-              <th class="p-3 font-bold text-indigo-300">시드 2</th>
-              <th class="p-3 font-bold text-indigo-300">시드 3</th>
-              <th class="p-3 font-bold text-indigo-300">시드 4</th>
-            </tr>
-          </thead>
-          <tbody id="rigging-matrix-tbody">
-            <!-- Dynamically rendered rows based on drawCount -->
-          </tbody>
-        </table>
-      </div>
+          <!-- Seed Tabs -->
+          <div class="grid grid-cols-4 gap-1 p-1 bg-slate-950 rounded-lg border border-indigo-950/80 mb-3">
+            <button data-seed="1" class="seed-tab-btn-console py-1.5 text-[10px] font-black rounded transition-all bg-indigo-600 text-white">시드 1</button>
+            <button data-seed="2" class="seed-tab-btn-console py-1.5 text-[10px] font-black rounded transition-all text-slate-400 hover:text-slate-200">시드 2</button>
+            <button data-seed="3" class="seed-tab-btn-console py-1.5 text-[10px] font-black rounded transition-all text-slate-400 hover:text-slate-200">시드 3</button>
+            <button data-seed="4" class="seed-tab-btn-console py-1.5 text-[10px] font-black rounded transition-all text-slate-400 hover:text-slate-200">시드 4</button>
+          </div>
 
-      <div class="flex justify-end gap-2 pt-4 border-t border-indigo-950/40 mt-4">
-        <button id="clear-rigging-queue" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 font-semibold rounded-lg text-xs transition-colors">
-          모든 조작 초기화
-        </button>
-        <button id="save-rigging-btn" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-extrabold rounded-lg text-xs transition-colors">
-          조작 적용 및 닫기
-        </button>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-[9px] font-bold text-slate-400 mb-1 uppercase" id="console-input-label">시드 1 추가 (줄바꿈/쉼표 구분)</label>
+              <textarea id="bulk-names-input" rows="3" class="w-full bg-slate-950 border border-indigo-950 text-slate-100 focus:border-amber-400 focus:outline-none rounded-lg p-2 text-xs resize-none placeholder:text-slate-800" placeholder="이름 입력..."></textarea>
+            </div>
+            <div class="flex gap-2">
+              <button id="add-names-btn" class="flex-1 py-2 bg-indigo-900 hover:bg-indigo-800 text-white font-bold rounded-lg text-xs transition-colors">등록</button>
+              <button id="reset-roster-btn" class="px-3 py-2 bg-slate-800 hover:bg-red-950/50 text-slate-400 hover:text-red-200 border border-indigo-950 font-bold rounded-lg text-xs transition-colors">비우기</button>
+            </div>
+            
+            <!-- Roster badge list display (fixes JS crash) -->
+            <div class="rounded-lg bg-slate-950 border border-indigo-950 p-2 h-28 overflow-y-auto space-y-1.5" id="students-badge-container"></div>
+            
+            <div class="border-t border-indigo-950/60 pt-2 flex justify-between gap-2">
+              <button id="load-sample-btn" class="flex-1 py-1.5 bg-slate-900 border border-indigo-950 text-amber-400 hover:text-amber-300 font-bold text-[10px] rounded transition-colors">샘플 데이터 로드</button>
+              <button id="reset-history-btn-console" class="flex-1 py-1.5 bg-slate-900 border border-indigo-950 text-indigo-400 hover:text-indigo-300 font-bold text-[10px] rounded transition-colors">배정 초기화</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rigging Matrix Column -->
+        <div class="md:col-span-2 bg-slate-900/60 p-4 rounded-2xl border border-indigo-950 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center mb-3">
+              <h4 class="text-sm font-bold text-amber-400"><i class="fa-solid fa-user-secret mr-1.5"></i>비밀 사전 조작 설정</h4>
+              <!-- Sub tabs for rigging mode -->
+              <div class="flex space-x-1 bg-slate-950 p-0.5 rounded-lg border border-indigo-950/80">
+                <button id="rig-tab-group-btn" class="px-2.5 py-1 text-[9px] font-black rounded transition-all bg-indigo-600 text-white">분단 조 배정</button>
+                <button id="rig-tab-individual-btn" class="px-2.5 py-1 text-[9px] font-black rounded transition-all text-slate-400 hover:text-slate-200">개인 발표 순서</button>
+              </div>
+            </div>
+
+            <!-- Group Rigging Area (default) -->
+            <div id="group-rigging-area" class="space-y-2">
+              <p class="text-[10px] text-slate-500">각 조의 시드 칸에 당첨될 학생을 드롭다운에서 선점해 둘 수 있습니다.</p>
+              <div class="overflow-x-auto rounded-xl border border-indigo-950 bg-slate-950">
+                <table class="w-full border-collapse text-left text-[11px] text-slate-300">
+                  <thead>
+                    <tr class="border-b border-indigo-950 bg-slate-900">
+                      <th class="p-2 font-bold text-slate-200">조</th>
+                      <th class="p-2 font-bold text-amber-400">👑 시드 1</th>
+                      <th class="p-2 font-bold text-indigo-300">시드 2</th>
+                      <th class="p-2 font-bold text-indigo-300">시드 3</th>
+                      <th class="p-2 font-bold text-indigo-300">시드 4</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rigging-matrix-tbody">
+                    <!-- matrix selection list -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Individual Rigging Area (hidden by default) -->
+            <div id="individual-rigging-area" class="space-y-2 hidden">
+              <p class="text-[10px] text-slate-500">발표 차례(1순위, 2순위...)마다 선발될 학생을 순서대로 지정해 둘 수 있습니다.</p>
+              <div id="individual-rigging-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto p-2 bg-slate-950 rounded-xl border border-indigo-950">
+                <!-- dynamic inputs generated in JS -->
+              </div>
+            </div>
+          </div>
+          
+          <div class="flex justify-end gap-2 pt-3 border-t border-indigo-950/60 mt-3">
+            <button id="clear-rigging-queue" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-400 font-semibold rounded-lg text-xs transition-colors">모든 조작 초기화</button>
+            <button id="save-console-btn" class="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-slate-950 font-black rounded-lg text-xs transition-all border border-yellow-300/30">설정 완료 및 닫기</button>
+          </div>
+        </div>
+
       </div>
     </div>
   </div>

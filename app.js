@@ -241,7 +241,7 @@ class DrawBall {
     this.y = y;
     this.vx = (Math.random() - 0.5) * 6;
     this.vy = (Math.random() - 0.5) * 6;
-    this.radius = 14;
+    this.radius = 13;
     this.colorLeft = '#ffffff';
     this.colorRight = '#1d4ed8'; // Blue capsule
     this.index = index;
@@ -312,16 +312,18 @@ class DrawBall {
   }
 }
 
-// Synchronize balls count in bowl to match remaining eligible items count
 function syncBowlBalls(poolCount) {
   if (balls.length === poolCount && balls.length > 0) return;
   
   balls = [];
   const bowlX = bowlCanvas.width / 2;
   const bowlY = bowlCanvas.height / 2 + 10;
-  const spreadRadius = 75;
+  const spreadRadius = 70;
 
-  for (let i = 0; i < poolCount; i++) {
+  // Render max 24 spheres visually to keep canvas lightweight and clean
+  const renderCount = Math.min(poolCount, 24);
+
+  for (let i = 0; i < renderCount; i++) {
     const angle = Math.random() * Math.PI * 2;
     const dist = Math.random() * spreadRadius;
     const x = bowlX + Math.cos(angle) * dist;
@@ -337,7 +339,6 @@ function updateBowlPhysics() {
 
   bowlCtx.clearRect(0, 0, bowlCanvas.width, bowlCanvas.height);
 
-  // Draw glass support bowl back half
   bowlCtx.beginPath();
   bowlCtx.arc(bowlX, bowlY, bowlRadius + 6, 0, Math.PI, false);
   bowlCtx.lineTo(bowlX - bowlRadius - 6, bowlY - 30);
@@ -345,28 +346,27 @@ function updateBowlPhysics() {
   bowlCtx.closePath();
   
   const rimGrad = bowlCtx.createLinearGradient(bowlX - bowlRadius, bowlY, bowlX + bowlRadius, bowlY);
-  rimGrad.addColorStop(0, '#f59e0b');
-  rimGrad.addColorStop(0.5, '#fef08a');
-  rimGrad.addColorStop(1, '#f59e0b');
+  rimGrad.addColorStop(0, '#312e81');
+  rimGrad.addColorStop(0.5, '#818cf8');
+  rimGrad.addColorStop(1, '#312e81');
   
   bowlCtx.strokeStyle = rimGrad;
-  bowlCtx.lineWidth = 4;
+  bowlCtx.lineWidth = 3;
   bowlCtx.stroke();
-  bowlCtx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+  bowlCtx.fillStyle = 'rgba(10, 15, 30, 0.4)';
   bowlCtx.fill();
 
-  // Glass highlights
   bowlCtx.beginPath();
   bowlCtx.arc(bowlX, bowlY, bowlRadius - 10, Math.PI * 0.7, Math.PI * 0.95);
-  bowlCtx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-  bowlCtx.lineWidth = 5;
+  bowlCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+  bowlCtx.lineWidth = 4;
   bowlCtx.stroke();
 
-  // Draw remaining ball count label
-  bowlCtx.fillStyle = 'rgba(251, 191, 36, 0.2)';
-  bowlCtx.font = 'bold 36px Inter';
+  // Draw ball count
+  bowlCtx.fillStyle = 'rgba(129, 140, 248, 0.15)';
+  bowlCtx.font = 'bold 36px IBM Plex Sans';
   bowlCtx.textAlign = 'center';
-  bowlCtx.fillText(balls.length, bowlX, bowlY + 20);
+  bowlCtx.fillText(balls.length, bowlX, bowlY + 15);
 
   if (isMixing) {
     if (Date.now() < mixEndTime) {
@@ -444,7 +444,7 @@ function drawOneBallFromBowl() {
 }
 
 
-// --- SEED-BASED ROSTER & UCL RIGGING MATRIX STATE ---
+// --- APPLICATION STATE & UCL LOGIC ---
 const SAMPLE_SEEDS = {
   seed1: ["강도현", "김민수", "박민재", "서아윤", "이승우", "이영희", "장우진", "최민서"],
   seed2: ["김도영", "김지우", "박소율", "안수민", "윤서현", "이하은", "정예준", "최수현"],
@@ -452,10 +452,14 @@ const SAMPLE_SEEDS = {
   seed4: ["김지아", "성민규", "이준서", "조예은", "한지민", "황지우", "홍길동", "임꺽정"]
 };
 
-let drawMode = 'student'; // 'student' (individual) or 'division' (group seeds)
+const SAMPLE_DIVISIONS = [
+  "1분단 (Row 1)", "2분단 (Row 2)", "3분단 (Row 3)", "4분단 (Row 4)", 
+  "5분단 (Row 5)", "6분단 (Row 6)", "7분단 (Row 7)", "8분단 (Row 8)"
+];
+
+let drawMode = 'student'; // 'student' or 'division'
 let activeRosterSeed = 1; // 1, 2, 3, 4 tab selection in editor
 
-// Roster object holding seeds
 let rosters = {
   seed1: [],
   seed2: [],
@@ -465,8 +469,10 @@ let rosters = {
 
 let excludedStudents = []; // Flat list of drawn names
 let rigMatrix = {}; // Matrix object: { "Group A": { 1: "name", 2: "name"... } }
+let individualRigQueue = {}; // { 0: "name", 1: "name"... }
 let drawCount = 1; // Jo/Group count (1 to 8)
 let drawQueueRemaining = 0;
+
 
 // Load rosters from localStorage
 function loadRosterData() {
@@ -478,12 +484,18 @@ function loadRosterData() {
     saveRosterData();
   }
 
-  // Load rigging matrix
   const storedRig = localStorage.getItem('ucl_rig_matrix');
   if (storedRig) {
     rigMatrix = JSON.parse(storedRig);
   } else {
     initRigMatrix();
+  }
+
+  const storedIndivRig = localStorage.getItem('ucl_individual_rig');
+  if (storedIndivRig) {
+    individualRigQueue = JSON.parse(storedIndivRig);
+  } else {
+    individualRigQueue = {};
   }
 
   excludedStudents = [];
@@ -504,21 +516,24 @@ function initRigMatrix() {
   });
 }
 
-// Dynamically check and sync balls for current draw mode/state
+function getGroupMemberLimit() {
+  const select = document.getElementById('group-member-count');
+  return select ? parseInt(select.value, 10) : 4;
+}
+
 function syncBowlForCurrentDrawState() {
   const excludeCheckbox = document.getElementById('exclude-winners');
   
   if (drawMode === 'student') {
-    // Student mode combines all seeds
     const allPool = [...rosters.seed1, ...rosters.seed2, ...rosters.seed3, ...rosters.seed4];
     const eligiblePool = excludeCheckbox.checked 
       ? allPool.filter(s => !excludedStudents.includes(s))
       : allPool;
     syncBowlBalls(eligiblePool.length);
   } else {
-    // Group mode draws seed by seed
     const activeSeedNum = getCurrentActiveSeedNumber();
-    if (activeSeedNum <= 4) {
+    const limit = getGroupMemberLimit();
+    if (activeSeedNum <= limit) {
       const seedKey = 'seed' + activeSeedNum;
       const seedPool = rosters[seedKey] || [];
       const eligiblePool = excludeCheckbox.checked 
@@ -526,16 +541,14 @@ function syncBowlForCurrentDrawState() {
         : seedPool;
       syncBowlBalls(eligiblePool.length);
     } else {
-      syncBowlBalls(0); // All 4 seeds drawn
+      syncBowlBalls(0);
     }
   }
 }
 
-// Compute the current active seed stage based on drawn count in division mode
 function getCurrentActiveSeedNumber() {
   if (drawMode === 'student') return 1;
   const drawnCount = excludedStudents.length;
-  // first drawCount entries are Seed 1, next drawCount are Seed 2, etc.
   return Math.floor(drawnCount / drawCount) + 1;
 }
 
@@ -543,13 +556,15 @@ function getCurrentActiveSeedNumber() {
 function updateUI() {
   // Update total counts
   const totalCount = rosters.seed1.length + rosters.seed2.length + rosters.seed3.length + rosters.seed4.length;
-  document.getElementById('body-student-count').textContent = totalCount;
+  document.getElementById('console-total-counter').textContent = `Total: ${totalCount}`;
 
-  // Active roster list title
-  document.getElementById('roster-view-title').textContent = `시드 ${activeRosterSeed} 대기 리스트 (${rosters['seed' + activeRosterSeed].length}명)`;
-  document.getElementById('input-seed-label').textContent = `시드 ${activeRosterSeed} 명단 등록 (줄바꿈/쉼표 구분)`;
+  // Mode header text
+  document.getElementById('ceremony-mode-indicator').textContent = drawMode === 'student' ? 'Individual Mode' : 'Group Mode';
 
-  // Update Roster Badges
+  // Roster label inside Console
+  document.getElementById('console-input-label').textContent = `시드 ${activeRosterSeed} 추가 (줄바꿈/쉼표 구분)`;
+
+  // Update Roster list in Console
   const container = document.getElementById('students-badge-container');
   container.innerHTML = '';
   
@@ -561,21 +576,59 @@ function updateUI() {
   } else {
     currentSeedList.forEach((name) => {
       const isDrawn = excludedStudents.includes(name);
-      const badge = document.createElement('span');
-      badge.className = `inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-        isDrawn 
-        ? 'bg-slate-950/40 text-slate-600 border-slate-900/40 line-through' 
-        : 'bg-indigo-950/40 text-indigo-300 border-indigo-900/40 hover:bg-indigo-900/30'
+      const badge = document.createElement('div');
+      badge.className = `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-900 border border-white/5 text-[11px] transition-all ${
+        isDrawn ? 'opacity-30 line-through' : 'text-slate-200 hover:border-indigo-500/20'
       }`;
       badge.innerHTML = `
-        <span>${name}</span>
-        <button class="remove-student-btn text-slate-500 hover:text-red-400 transition-colors ml-0.5" data-name="${name}">
-          <i class="fa-solid fa-circle-xmark text-[10px]"></i>
-        </button>
+        <span class="font-bold truncate max-w-[80px]">${name}</span>
+        <div class="flex items-center space-x-1.5">
+          <select class="change-seed-select bg-slate-950 border border-indigo-950/80 text-slate-300 rounded px-1 py-0.5 text-[9px] focus:outline-none" data-name="${name}">
+            <option value="1" ${activeRosterSeed === 1 ? 'selected' : ''}>1시드</option>
+            <option value="2" ${activeRosterSeed === 2 ? 'selected' : ''}>2시드</option>
+            <option value="3" ${activeRosterSeed === 3 ? 'selected' : ''}>3시드</option>
+            <option value="4" ${activeRosterSeed === 4 ? 'selected' : ''}>4시드</option>
+          </select>
+          <button class="remove-student-btn text-slate-500 hover:text-red-400 transition-colors" data-name="${name}">
+            <i class="fa-solid fa-xmark text-[9px]"></i>
+          </button>
+        </div>
       `;
       container.appendChild(badge);
     });
   }
+
+  // Bind change-seed-select
+  document.querySelectorAll('.change-seed-select').forEach(select => {
+    select.addEventListener('change', (e) => {
+      const studentName = select.getAttribute('data-name');
+      const newSeedVal = parseInt(select.value, 10);
+      const oldSeedKey = 'seed' + activeRosterSeed;
+      const newSeedKey = 'seed' + newSeedVal;
+
+      if (newSeedVal === activeRosterSeed) return;
+
+      // Move name
+      rosters[oldSeedKey] = rosters[oldSeedKey].filter(name => name !== studentName);
+      if (!rosters[newSeedKey].includes(studentName)) {
+        rosters[newSeedKey].push(studentName);
+      }
+      saveRosterData();
+
+      // Clean up rigging matrix if needed
+      const groups = Object.keys(rigMatrix);
+      groups.forEach(g => {
+        if (rigMatrix[g][activeRosterSeed] === studentName) {
+          rigMatrix[g][activeRosterSeed] = "";
+        }
+      });
+      localStorage.setItem('ucl_rig_matrix', JSON.stringify(rigMatrix));
+
+      syncBowlForCurrentDrawState();
+      updateUI();
+      updateRiggingModalUI();
+    });
+  });
 
   // Remove Roster badge click listener
   document.querySelectorAll('.remove-student-btn').forEach(btn => {
@@ -587,7 +640,6 @@ function updateUI() {
       excludedStudents = excludedStudents.filter(name => name !== nameToRemove);
       saveRosterData();
       
-      // Clean matrix
       const groups = Object.keys(rigMatrix);
       groups.forEach(g => {
         for (let s = 1; s <= 4; s++) {
@@ -602,13 +654,101 @@ function updateUI() {
     });
   });
 
+  // Render Available list in Left panel (Public)
+  const availableListContainer = document.getElementById('available-teams-list');
+  availableListContainer.innerHTML = '';
+
+  let publicPool = [];
+  if (drawMode === 'student') {
+    publicPool = [...rosters.seed1, ...rosters.seed2, ...rosters.seed3, ...rosters.seed4];
+  } else {
+    const activeSeedNum = getCurrentActiveSeedNumber();
+    if (activeSeedNum <= 4) {
+      publicPool = rosters['seed' + activeSeedNum] || [];
+    }
+  }
+
+  const excludeCheckbox = document.getElementById('exclude-winners');
+  const availablePool = excludeCheckbox.checked
+    ? publicPool.filter(s => !excludedStudents.includes(s))
+    : publicPool;
+
+  document.getElementById('available-counter').textContent = availablePool.length;
+
+  if (availablePool.length === 0) {
+    availableListContainer.innerHTML = `<div class="text-slate-600 text-xs italic py-10 text-center">대기 리스트 비어있음</div>`;
+  } else {
+    availablePool.forEach(name => {
+      const card = document.createElement('div');
+      card.className = 'bg-slate-900/40 border border-white/5 rounded-lg px-3 py-2 flex items-center justify-between transition-all hover:bg-slate-900/60';
+      
+      let badgeLabel = "SEED";
+      if (drawMode === 'division') {
+        const activeSeedNum = getCurrentActiveSeedNumber();
+        badgeLabel = `SEED ${activeSeedNum}`;
+      } else {
+        // find which seed this student belongs to
+        if (rosters.seed1.includes(name)) badgeLabel = "SEED 1";
+        else if (rosters.seed2.includes(name)) badgeLabel = "SEED 2";
+        else if (rosters.seed3.includes(name)) badgeLabel = "SEED 3";
+        else if (rosters.seed4.includes(name)) badgeLabel = "SEED 4";
+      }
+
+      card.innerHTML = `
+        <div class="flex items-center space-x-2">
+          <div class="w-6 h-6 rounded-full bg-indigo-950 flex items-center justify-center text-[10px] text-indigo-400 font-bold border border-indigo-500/20">${name[0]}</div>
+          <span class="text-xs font-bold text-slate-100">${name}</span>
+        </div>
+        <span class="text-[9px] bg-slate-800 text-slate-400 font-mono px-1.5 py-0.5 rounded">${badgeLabel}</span>
+      `;
+      availableListContainer.appendChild(card);
+    });
+  }
+
+  // Draw progress calculations
+  const totalRosterItems = rosters.seed1.length + rosters.seed2.length + rosters.seed3.length + rosters.seed4.length;
+  document.getElementById('draw-progress-text').textContent = `${excludedStudents.length} / ${totalRosterItems} Assigned`;
+
+  // Update history log on the right side
+  const historyLog = document.getElementById('ucl-draw-history-log');
+  if (excludedStudents.length === 0) {
+    historyLog.innerHTML = `<div class="text-slate-600 italic py-10 text-center">추첨 이력이 없습니다.</div>`;
+  } else {
+    historyLog.innerHTML = '';
+    // display in reverse order (newest first)
+    [...excludedStudents].reverse().forEach((name, i) => {
+      const logIdx = excludedStudents.length - i;
+      const row = document.createElement('div');
+      row.className = 'bg-slate-900/30 border border-white/5 rounded-lg p-2.5 flex items-center justify-between';
+      
+      let targetDest = `발표 ${logIdx}순서`;
+      if (drawMode === 'division') {
+        const activeGroupsCount = Math.max(1, Math.min(drawCount, 8));
+        const groupIdx = (logIdx - 1) % activeGroupsCount;
+        const uclGroups = ["Group A", "Group B", "Group C", "Group D", "Group E", "Group F", "Group G", "Group H"];
+        const seedIndex = Math.floor((logIdx - 1) / activeGroupsCount) + 1;
+targetDest = `${uclGroups[groupIdx]} (시드 ${seedIndex})`;
+      }
+
+      row.innerHTML = `
+        <div class="flex items-center space-x-1.5">
+          <span class="font-mono text-amber-500 text-[10px]">${logIdx}.</span>
+          <span class="font-bold text-slate-300">${name}</span>
+        </div>
+        <span class="text-[10px] text-slate-500 font-mono font-bold">${targetDest}</span>
+      `;
+      historyLog.appendChild(row);
+    });
+  }
+
   // Render Draw Step Banner Status
   const banner = document.getElementById('active-draw-step-banner');
   if (drawMode === 'student') {
     banner.innerHTML = `<i class="fa-solid fa-graduation-cap text-indigo-400"></i><span>학생 개인 추첨 진행 중 (순서 발표)</span>`;
   } else {
     const activeSeedNum = getCurrentActiveSeedNumber();
-    if (activeSeedNum <= 4) {
+    const limit = getGroupMemberLimit();
+    if (activeSeedNum <= limit) {
       const label = activeSeedNum === 1 ? '👑 시드 1 (조장)' : `시드 ${activeSeedNum}`;
       banner.innerHTML = `<i class="fa-solid fa-trophy text-amber-400 animate-pulse"></i><span>현재 추첨 단계: ${label} 조 배정 중</span>`;
     } else {
@@ -637,52 +777,46 @@ function updateUI() {
 
     boardContainer.className = `grid gap-6 ${gridCols}`;
 
+    const memberLimit = getGroupMemberLimit();
+
     activeGroups.forEach((groupName, groupIdx) => {
-      // Collect members belonging to this group index
-      // member 0 (Seed 1) at index groupIdx
-      // member 1 (Seed 2) at index activeGroupsCount + groupIdx
-      // member 2 (Seed 3) at index 2*activeGroupsCount + groupIdx...
       const groupMembers = [];
-      for (let s = 0; s < 4; s++) {
+      for (let s = 0; s < memberLimit; s++) {
         const indexInDrawn = s * activeGroupsCount + groupIdx;
         if (indexInDrawn < excludedStudents.length) {
           groupMembers.push(excludedStudents[indexInDrawn]);
         }
       }
 
-      const leaderName = groupMembers[0] || '미배정';
-      const seed2Name = groupMembers[1] || '미배정';
-      const seed3Name = groupMembers[2] || '미배정';
-      const seed4Name = groupMembers[3] || '미배정';
+      let slotsHtml = "";
+      for (let s = 0; s < memberLimit; s++) {
+        const studentName = groupMembers[s] || '미배정';
+        if (s === 0) {
+          slotsHtml += `
+            <div class="flex justify-between items-center bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/20 text-xs">
+              <span class="text-amber-400 font-bold text-[9px]">👑 시드 1</span>
+              <span class="text-amber-200 font-black truncate max-w-[100px]">${studentName}</span>
+            </div>
+          `;
+        } else {
+          slotsHtml += `
+            <div class="flex justify-between items-center bg-slate-900/60 px-2 py-1 rounded-lg border border-indigo-900/20 text-xs">
+              <span class="text-slate-400 text-[9px]">시드 ${s + 1}</span>
+              <span class="text-slate-200 font-bold truncate max-w-[100px]">${studentName}</span>
+            </div>
+          `;
+        }
+      }
 
       const groupDiv = document.createElement('div');
       groupDiv.className = 'bg-slate-950/70 border border-indigo-950 rounded-2xl p-4 flex flex-col justify-between star-glow-indigo min-h-[185px]';
       groupDiv.innerHTML = `
         <div class="flex justify-between items-center mb-3 border-b border-indigo-900/40 pb-1.5">
           <span class="text-xs font-black tracking-widest text-amber-400 uppercase">${groupName}</span>
-          <span class="text-[10px] bg-indigo-950 text-indigo-300 px-1.5 py-0.5 rounded font-mono">${groupMembers.length}/4</span>
+          <span class="text-[10px] bg-indigo-950 text-indigo-300 px-1.5 py-0.5 rounded font-mono">${groupMembers.length}/${memberLimit}</span>
         </div>
         <div class="flex-grow space-y-1.5">
-          <!-- Seed 1: Leader -->
-          <div class="flex justify-between items-center bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/20 text-xs">
-            <span class="text-amber-400 font-bold text-[9px]">👑 시드 1</span>
-            <span class="text-amber-200 font-black truncate max-w-[100px]">${leaderName}</span>
-          </div>
-          <!-- Seed 2 -->
-          <div class="flex justify-between items-center bg-slate-900/60 px-2 py-1 rounded-lg border border-indigo-900/20 text-xs">
-            <span class="text-slate-400 text-[9px]">시드 2</span>
-            <span class="text-slate-200 font-bold truncate max-w-[100px]">${seed2Name}</span>
-          </div>
-          <!-- Seed 3 -->
-          <div class="flex justify-between items-center bg-slate-900/60 px-2 py-1 rounded-lg border border-indigo-900/20 text-xs">
-            <span class="text-slate-400 text-[9px]">시드 3</span>
-            <span class="text-slate-200 font-bold truncate max-w-[100px]">${seed3Name}</span>
-          </div>
-          <!-- Seed 4 -->
-          <div class="flex justify-between items-center bg-slate-900/60 px-2 py-1 rounded-lg border border-indigo-900/20 text-xs">
-            <span class="text-slate-400 text-[9px]">시드 4</span>
-            <span class="text-slate-200 font-bold truncate max-w-[100px]">${seed4Name}</span>
-          </div>
+          ${slotsHtml}
         </div>
       `;
       boardContainer.appendChild(groupDiv);
@@ -711,14 +845,14 @@ function updateUI() {
   }
 }
 
-// Tab Switch event listeners for editor
-document.querySelectorAll('.seed-tab-btn').forEach(btn => {
+// Tab Switch event listeners for Console Roster tabs
+document.querySelectorAll('.seed-tab-btn-console').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.seed-tab-btn').forEach(b => {
-      b.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+    document.querySelectorAll('.seed-tab-btn-console').forEach(b => {
+      b.classList.remove('bg-indigo-600', 'text-white');
       b.classList.add('text-slate-400', 'hover:text-slate-200');
     });
-    btn.classList.add('bg-indigo-600', 'text-white', 'shadow');
+    btn.classList.add('bg-indigo-600', 'text-white');
     btn.classList.remove('text-slate-400', 'hover:text-slate-200');
     
     activeRosterSeed = parseInt(btn.getAttribute('data-seed'), 10);
@@ -738,14 +872,18 @@ function switchMode(newMode) {
   drawMode = newMode;
   excludedStudents = [];
   
+  const indivWrapper = document.getElementById('individual-draw-limit-wrapper');
+  
   if (drawMode === 'student') {
-    modeStudentBtn.className = 'px-4 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow';
-    modeDivisionBtn.className = 'px-4 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200';
+    modeStudentBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow';
+    modeDivisionBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200';
     countWrapper.classList.add('hidden');
+    if (indivWrapper) indivWrapper.classList.remove('hidden');
   } else {
-    modeDivisionBtn.className = 'px-4 py-1 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow';
-    modeStudentBtn.className = 'px-4 py-1 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200';
+    modeDivisionBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition-all bg-indigo-600 text-white shadow';
+    modeStudentBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-slate-200';
     countWrapper.classList.remove('hidden');
+    if (indivWrapper) indivWrapper.classList.add('hidden');
   }
 
   syncBowlForCurrentDrawState();
@@ -754,6 +892,27 @@ function switchMode(newMode) {
 
 modeStudentBtn.addEventListener('click', () => switchMode('student'));
 modeDivisionBtn.addEventListener('click', () => switchMode('division'));
+
+const groupMemberCountSelect = document.getElementById('group-member-count');
+if (groupMemberCountSelect) {
+  groupMemberCountSelect.addEventListener('change', () => {
+    if (isMixing || drawQueueRemaining > 0) return;
+    excludedStudents = [];
+    syncBowlForCurrentDrawState();
+    updateUI();
+    updateRiggingModalUI();
+  });
+}
+
+const individualDrawLimitSelect = document.getElementById('individual-draw-limit');
+if (individualDrawLimitSelect) {
+  individualDrawLimitSelect.addEventListener('change', () => {
+    if (isMixing || drawQueueRemaining > 0) return;
+    excludedStudents = [];
+    syncBowlForCurrentDrawState();
+    updateUI();
+  });
+}
 
 // Set group count size click listeners
 document.querySelectorAll('.count-btn').forEach(btn => {
@@ -768,7 +927,7 @@ document.querySelectorAll('.count-btn').forEach(btn => {
     btn.classList.remove('text-slate-400', 'hover:text-slate-200');
 
     drawCount = parseInt(btn.getAttribute('data-count'), 10);
-    excludedStudents = []; // reset drawing on group count change
+    excludedStudents = []; 
     syncBowlForCurrentDrawState();
     updateUI();
     updateRiggingModalUI();
@@ -787,7 +946,6 @@ document.getElementById('add-names-btn').addEventListener('click', () => {
   const activeSeedKey = 'seed' + activeRosterSeed;
   const currentList = rosters[activeSeedKey] || [];
   
-  // Filter duplicates
   const filtered = newNames.filter(n => !currentList.includes(n));
   if (filtered.length > 0) {
     rosters[activeSeedKey] = [...currentList, ...filtered];
@@ -830,12 +988,17 @@ document.getElementById('reset-roster-btn').addEventListener('click', () => {
 });
 
 // Reset Exclusions
-document.getElementById('reset-history-btn').addEventListener('click', () => {
+const resetHistoryBtn = document.getElementById('reset-history-btn');
+const resetHistoryBtnConsole = document.getElementById('reset-history-btn-console');
+
+function handleResetHistory() {
   excludedStudents = [];
   syncBowlForCurrentDrawState();
   updateUI();
-  alert('추첨 배정 결과가 완전히 초기화되었습니다. 다시 처음부터 추첨을 진행할 수 있습니다.');
-});
+  alert('추첨 배정 결과가 완전히 초기화되었습니다.');
+}
+if (resetHistoryBtn) resetHistoryBtn.addEventListener('click', handleResetHistory);
+if (resetHistoryBtnConsole) resetHistoryBtnConsole.addEventListener('click', handleResetHistory);
 
 
 // --- TRIGGER DRAW CYCLE FLOW ---
@@ -845,7 +1008,14 @@ function startDrawFlow() {
   const excludeCheckbox = document.getElementById('exclude-winners');
   
   if (drawMode === 'student') {
-    // Individual mode: draws 1 target at a time
+    // Check individual limit
+    const limitSelect = document.getElementById('individual-draw-limit');
+    const drawLimit = limitSelect ? parseInt(limitSelect.value, 10) : 32;
+    if (excludedStudents.length >= drawLimit) {
+      alert(`설정한 발표자 수(${drawLimit}명)만큼 추첨이 이미 완료되었습니다.`);
+      return;
+    }
+
     const allPool = [...rosters.seed1, ...rosters.seed2, ...rosters.seed3, ...rosters.seed4];
     const eligiblePool = excludeCheckbox.checked 
       ? allPool.filter(s => !excludedStudents.includes(s))
@@ -861,11 +1031,10 @@ function startDrawFlow() {
     executeSingleDrawCycle();
 
   } else {
-    // Group mode: draws all remaining slots for the current active seed (which is drawCount)
-    // E.g., if we draw for Seed 1, we draw drawCount times.
     const activeSeedNum = getCurrentActiveSeedNumber();
-    if (activeSeedNum > 4) {
-      alert('모든 시드(1~4)의 조 배정이 완료되었습니다.');
+    const limit = getGroupMemberLimit();
+    if (activeSeedNum > limit) {
+      alert(`모든 시드(${limit}시드까지)의 조 배정이 완료되었습니다.`);
       return;
     }
 
@@ -910,12 +1079,20 @@ function executeSingleDrawCycle() {
       ? allPool.filter(s => !excludedStudents.includes(s))
       : allPool;
     
-    // Pick random
-    const randIdx = Math.floor(Math.random() * eligiblePool.length);
-    winner = eligiblePool[randIdx];
+    // Check individual rigging
+    const currentDrawIndex = excludedStudents.length;
+    const riggedCandidate = individualRigQueue[currentDrawIndex] || "";
+    const isValidRig = riggedCandidate && allPool.includes(riggedCandidate) &&
+                       (!excludeCheckbox.checked || !excludedStudents.includes(riggedCandidate));
+
+    if (isValidRig) {
+      winner = riggedCandidate;
+    } else {
+      const randIdx = Math.floor(Math.random() * eligiblePool.length);
+      winner = eligiblePool[randIdx];
+    }
 
   } else {
-    // Group/Division mode
     currentSeedNum = getCurrentActiveSeedNumber();
     const seedKey = 'seed' + currentSeedNum;
     const seedPool = rosters[seedKey] || [];
@@ -923,13 +1100,11 @@ function executeSingleDrawCycle() {
       ? seedPool.filter(s => !excludedStudents.includes(s))
       : seedPool;
 
-    // Determine target group index for this specific step in the sequence
     const activeGroupsCount = Math.max(1, Math.min(drawCount, 8));
     const targetGroupIdx = excludedStudents.length % activeGroupsCount;
     const uclGroups = ["Group A", "Group B", "Group C", "Group D", "Group E", "Group F", "Group G", "Group H"];
     const targetGroupName = uclGroups[targetGroupIdx];
 
-    // Check Rig Matrix dropdown settings
     const riggedCandidate = rigMatrix[targetGroupName] ? rigMatrix[targetGroupName][currentSeedNum] : "";
     const isValidRig = riggedCandidate && rosters[seedKey].includes(riggedCandidate) &&
                        (!excludeCheckbox.checked || !excludedStudents.includes(riggedCandidate));
@@ -937,7 +1112,6 @@ function executeSingleDrawCycle() {
     if (isValidRig) {
       winner = riggedCandidate;
     } else {
-      // Pick random from current seed pool
       const randIdx = Math.floor(Math.random() * eligiblePool.length);
       winner = eligiblePool[randIdx];
     }
@@ -945,15 +1119,12 @@ function executeSingleDrawCycle() {
 
   pickedWinner = winner;
 
-  // Sync bowl ball count to match active seed pool size before mixing
   syncBowlForCurrentDrawState();
 
-  // Start mixing physics
   isMixing = true;
-  mixEndTime = Date.now() + 2000; // 2 seconds spin
+  mixEndTime = Date.now() + 2000; 
 }
 
-// Trigger capsule open modal
 function triggerCapsuleRevealModal() {
   sounds.playPop();
   
@@ -981,7 +1152,6 @@ function triggerCapsuleRevealModal() {
   }, 600);
 }
 
-// Close capsule reveal overlay and proceed
 document.getElementById('close-reveal-overlay-btn').addEventListener('click', () => {
   const modal = document.getElementById('capsule-reveal-overlay');
   const wrapper = document.getElementById('reveal-capsule-wrapper');
@@ -999,21 +1169,17 @@ document.getElementById('close-reveal-overlay-btn').addEventListener('click', ()
     excludedStudents.push(pickedWinner);
   }
   
-  // Render bottom grid boards
   updateUI();
 
-  // Update physical balls count inside bowl (decreased count)
   syncBowlForCurrentDrawState();
 
   drawQueueRemaining--;
 
   if (drawQueueRemaining > 0) {
-    // Proceed to next drawing in batch sequence
     setTimeout(() => {
       executeSingleDrawCycle();
     }, 800);
   } else {
-    // Completed draw sequence
     document.getElementById('spin-btn').disabled = false;
     document.getElementById('spin-btn').classList.remove('opacity-50', 'cursor-not-allowed');
   }
@@ -1022,28 +1188,40 @@ document.getElementById('close-reveal-overlay-btn').addEventListener('click', ()
 document.getElementById('spin-btn').addEventListener('click', startDrawFlow);
 
 
-// --- TEACHER RIGGING MODE (SECRET PATHS) ---
+// --- CONSOLE MODAL & TEACHER RIGGING MODE (SECRET PATHS) ---
 const logoBtn = document.getElementById('app-logo');
 const titleBtn = document.getElementById('app-title');
-const rigModal = document.getElementById('rigging-modal');
+const consoleModal = document.getElementById('console-modal');
+const openConsoleBtn = document.getElementById('open-console-btn');
+const closeConsoleBtn = document.getElementById('close-console-btn');
+const saveConsoleBtn = document.getElementById('save-console-btn');
 
-function openRiggingModal() {
-  rigModal.classList.remove('hidden');
-  rigModal.classList.add('flex');
+function openConsole() {
+  consoleModal.classList.remove('hidden');
+  consoleModal.classList.add('flex');
   updateRiggingModalUI();
 }
 
-function closeRiggingModal() {
-  rigModal.classList.add('hidden');
-  rigModal.classList.remove('flex');
+function closeConsole() {
+  consoleModal.classList.add('hidden');
+  consoleModal.classList.remove('flex');
   logoClicks = 0;
+}
+
+openConsoleBtn.addEventListener('click', openConsole);
+closeConsoleBtn.addEventListener('click', closeConsole);
+saveConsoleBtn.addEventListener('click', closeConsole);
+
+const secretConsoleTriggerBtn = document.getElementById('secret-console-trigger-btn');
+if (secretConsoleTriggerBtn) {
+  secretConsoleTriggerBtn.addEventListener('click', openConsole);
 }
 
 let logoClicks = 0;
 function onLogoClick() {
   logoClicks++;
   if (logoClicks >= 5) {
-    openRiggingModal();
+    openConsole();
   }
 }
 logoBtn.addEventListener('click', onLogoClick);
@@ -1052,90 +1230,159 @@ titleBtn.addEventListener('click', onLogoClick);
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === 'K') {
     e.preventDefault();
-    openRiggingModal();
+    openConsole();
   }
   if (e.key === 'Escape') {
-    closeRiggingModal();
+    closeConsole();
   }
 });
 
-document.getElementById('close-rigging-modal').addEventListener('click', closeRiggingModal);
-rigModal.addEventListener('click', (e) => {
-  if (e.target === rigModal) {
-    closeRiggingModal();
+consoleModal.addEventListener('click', (e) => {
+  if (e.target === consoleModal) {
+    closeConsole();
   }
 });
 
-// Update the select matrix grids in Rigging Modal
+// Update rigging matrix dropdowns and individual sequence list
 function updateRiggingModalUI() {
+  // Update Group Rigging
   const tbody = document.getElementById('rigging-matrix-tbody');
-  tbody.innerHTML = '';
+  if (tbody) {
+    tbody.innerHTML = '';
+    const uclGroups = ["Group A", "Group B", "Group C", "Group D", "Group E", "Group F", "Group G", "Group H"];
+    const activeGroupsCount = Math.max(1, Math.min(drawCount, 8));
+    const activeGroups = uclGroups.slice(0, activeGroupsCount);
 
-  const uclGroups = ["Group A", "Group B", "Group C", "Group D", "Group E", "Group F", "Group G", "Group H"];
-  const activeGroupsCount = Math.max(1, Math.min(drawCount, 8));
-  const activeGroups = uclGroups.slice(0, activeGroupsCount);
+    activeGroups.forEach(groupName => {
+      const tr = document.createElement('tr');
+      tr.className = 'border-b border-indigo-950/60 hover:bg-slate-950/40 transition-colors';
+      
+      let htmlContent = `<td class="p-2.5 font-bold text-slate-100">${groupName}</td>`;
+      
+      for (let s = 1; s <= 4; s++) {
+        const seedKey = 'seed' + s;
+        const seedList = rosters[seedKey] || [];
+        const currentSelected = rigMatrix[groupName] ? rigMatrix[groupName][s] : "";
 
-  activeGroups.forEach(groupName => {
-    const tr = document.createElement('tr');
-    tr.className = 'border-b border-indigo-950/60 hover:bg-slate-950/40 transition-colors';
-    
-    // Group Name cell
-    let htmlContent = `<td class="p-3 font-bold text-slate-100">${groupName}</td>`;
-    
-    // 4 Seeds cells dropdowns
-    for (let s = 1; s <= 4; s++) {
-      const seedKey = 'seed' + s;
-      const seedList = rosters[seedKey] || [];
-      const currentSelected = rigMatrix[groupName] ? rigMatrix[groupName][s] : "";
+        let selectOptions = `<option value="">[랜덤]</option>`;
+        seedList.forEach(name => {
+          const isSelected = name === currentSelected ? 'selected' : '';
+          selectOptions += `<option value="${name}" ${isSelected}>${name}</option>`;
+        });
 
-      let selectOptions = `<option value="">[랜덤 추첨]</option>`;
-      seedList.forEach(name => {
-        const isSelected = name === currentSelected ? 'selected' : '';
-        selectOptions += `<option value="${name}" ${isSelected}>${name}</option>`;
+        htmlContent += `
+          <td class="p-1.5">
+            <select data-group="${groupName}" data-seed="${s}" class="rig-select w-full bg-slate-950 border border-indigo-950 text-slate-300 rounded px-2 py-1 text-[11px] focus:border-amber-400 focus:outline-none">
+              ${selectOptions}
+            </select>
+          </td>
+        `;
+      }
+
+      tr.innerHTML = htmlContent;
+      tbody.appendChild(tr);
+    });
+
+    document.querySelectorAll('.rig-select').forEach(select => {
+      select.addEventListener('change', () => {
+        const group = select.getAttribute('data-group');
+        const seed = parseInt(select.getAttribute('data-seed'), 10);
+        const val = select.value;
+        
+        if (!rigMatrix[group]) {
+          rigMatrix[group] = { 1: "", 2: "", 3: "", 4: "" };
+        }
+        rigMatrix[group][seed] = val;
+        localStorage.setItem('ucl_rig_matrix', JSON.stringify(rigMatrix));
       });
+    });
+  }
 
-      htmlContent += `
-        <td class="p-2">
-          <select data-group="${groupName}" data-seed="${s}" class="rig-select w-full bg-slate-950 border border-indigo-950 text-slate-300 rounded px-2.5 py-1 text-xs focus:border-amber-400 focus:outline-none">
-            ${selectOptions}
-          </select>
-        </td>
-      `;
-    }
+  // Update Individual Rigging
+  updateIndividualRiggingUI();
+}
 
-    tr.innerHTML = htmlContent;
-    tbody.appendChild(tr);
+function updateIndividualRiggingUI() {
+  const container = document.getElementById('individual-rigging-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const allStudents = [...rosters.seed1, ...rosters.seed2, ...rosters.seed3, ...rosters.seed4];
+  const maxSlots = 16;
+
+  for (let i = 0; i < maxSlots; i++) {
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between bg-slate-900/60 p-2 rounded-lg border border-indigo-950 text-xs';
+    
+    let selectOptions = `<option value="">[랜덤]</option>`;
+    allStudents.forEach(name => {
+      const isSelected = name === individualRigQueue[i] ? 'selected' : '';
+      selectOptions += `<option value="${name}" ${isSelected}>${name}</option>`;
+    });
+
+    row.innerHTML = `
+      <span class="font-mono text-amber-500 text-[10px] font-bold">${i + 1}순위:</span>
+      <select data-index="${i}" class="indiv-rig-select bg-slate-950 border border-indigo-950 text-slate-300 rounded px-1.5 py-0.5 text-[10px] focus:outline-none w-28">
+        ${selectOptions}
+      </select>
+    `;
+    container.appendChild(row);
+  }
+
+  // Bind change events
+  container.querySelectorAll('.indiv-rig-select').forEach(select => {
+    select.addEventListener('change', () => {
+      const idx = parseInt(select.getAttribute('data-index'), 10);
+      const val = select.value;
+      if (val) {
+        individualRigQueue[idx] = val;
+      } else {
+        delete individualRigQueue[idx];
+      }
+      localStorage.setItem('ucl_individual_rig', JSON.stringify(individualRigQueue));
+    });
+  });
+}
+
+// Rigging tabs events
+const rigTabGroupBtn = document.getElementById('rig-tab-group-btn');
+const rigTabIndividualBtn = document.getElementById('rig-tab-individual-btn');
+const groupRiggingArea = document.getElementById('group-rigging-area');
+const individualRiggingArea = document.getElementById('individual-rigging-area');
+
+if (rigTabGroupBtn && rigTabIndividualBtn) {
+  rigTabGroupBtn.addEventListener('click', () => {
+    rigTabGroupBtn.classList.add('bg-indigo-600', 'text-white');
+    rigTabGroupBtn.classList.remove('text-slate-400', 'hover:text-slate-200');
+    rigTabIndividualBtn.classList.remove('bg-indigo-600', 'text-white');
+    rigTabIndividualBtn.classList.add('text-slate-400', 'hover:text-slate-200');
+    groupRiggingArea.classList.remove('hidden');
+    individualRiggingArea.classList.add('hidden');
   });
 
-  // Bind change listeners to selects
-  document.querySelectorAll('.rig-select').forEach(select => {
-    select.addEventListener('change', () => {
-      const group = select.getAttribute('data-group');
-      const seed = parseInt(select.getAttribute('data-seed'), 10);
-      const val = select.value;
-      
-      if (!rigMatrix[group]) {
-        rigMatrix[group] = { 1: "", 2: "", 3: "", 4: "" };
-      }
-      rigMatrix[group][seed] = val;
-      localStorage.setItem('ucl_rig_matrix', JSON.stringify(rigMatrix));
-    });
+  rigTabIndividualBtn.addEventListener('click', () => {
+    rigTabIndividualBtn.classList.add('bg-indigo-600', 'text-white');
+    rigTabIndividualBtn.classList.remove('text-slate-400', 'hover:text-slate-200');
+    rigTabGroupBtn.classList.remove('bg-indigo-600', 'text-white');
+    rigTabGroupBtn.classList.add('text-slate-400', 'hover:text-slate-200');
+    groupRiggingArea.classList.add('hidden');
+    individualRiggingArea.classList.remove('hidden');
+    updateIndividualRiggingUI();
   });
 }
 
 document.getElementById('clear-rigging-queue').addEventListener('click', () => {
   initRigMatrix();
   localStorage.setItem('ucl_rig_matrix', JSON.stringify(rigMatrix));
+  
+  individualRigQueue = {};
+  localStorage.removeItem('ucl_individual_rig');
+  
   updateRiggingModalUI();
-  alert('모든 조작 설정이 초기화되었습니다.');
-});
-
-document.getElementById('save-rigging-btn').addEventListener('click', () => {
-  closeRiggingModal();
+  alert('모든 사전 조작 설정이 초기화되었습니다.');
 });
 
 
 // --- INITIALIZATION ---
 loadRosterData();
-// Start loop
 requestAnimationFrame(updateBowlPhysics);
