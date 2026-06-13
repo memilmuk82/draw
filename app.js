@@ -534,11 +534,13 @@ function syncBowlForCurrentDrawState() {
     const activeSeedNum = getCurrentActiveSeedNumber();
     const limit = getGroupMemberLimit();
     if (activeSeedNum <= limit) {
-      const seedKey = 'seed' + activeSeedNum;
-      const seedPool = rosters[seedKey] || [];
+      let cumulativePool = [];
+      for (let s = 1; s <= activeSeedNum; s++) {
+        cumulativePool = cumulativePool.concat(rosters['seed' + s] || []);
+      }
       const eligiblePool = excludeCheckbox.checked 
-        ? seedPool.filter(s => !excludedStudents.includes(s))
-        : seedPool;
+        ? cumulativePool.filter(s => !excludedStudents.includes(s))
+        : cumulativePool;
       syncBowlBalls(eligiblePool.length);
     } else {
       syncBowlBalls(0);
@@ -1038,11 +1040,13 @@ function startDrawFlow() {
       return;
     }
 
-    const seedKey = 'seed' + activeSeedNum;
-    const seedPool = rosters[seedKey] || [];
+    let cumulativePool = [];
+    for (let s = 1; s <= activeSeedNum; s++) {
+      cumulativePool = cumulativePool.concat(rosters['seed' + s] || []);
+    }
     const eligiblePool = excludeCheckbox.checked 
-      ? seedPool.filter(s => !excludedStudents.includes(s))
-      : seedPool;
+      ? cumulativePool.filter(s => !excludedStudents.includes(s))
+      : cumulativePool;
 
     const neededCount = Math.max(1, Math.min(drawCount, 8));
     
@@ -1094,11 +1098,13 @@ function executeSingleDrawCycle() {
 
   } else {
     currentSeedNum = getCurrentActiveSeedNumber();
-    const seedKey = 'seed' + currentSeedNum;
-    const seedPool = rosters[seedKey] || [];
+    let cumulativePool = [];
+    for (let s = 1; s <= currentSeedNum; s++) {
+      cumulativePool = cumulativePool.concat(rosters['seed' + s] || []);
+    }
     const eligiblePool = excludeCheckbox.checked 
-      ? seedPool.filter(s => !excludedStudents.includes(s))
-      : seedPool;
+      ? cumulativePool.filter(s => !excludedStudents.includes(s))
+      : cumulativePool;
 
     const activeGroupsCount = Math.max(1, Math.min(drawCount, 8));
     const targetGroupIdx = excludedStudents.length % activeGroupsCount;
@@ -1106,7 +1112,15 @@ function executeSingleDrawCycle() {
     const targetGroupName = uclGroups[targetGroupIdx];
 
     const riggedCandidate = rigMatrix[targetGroupName] ? rigMatrix[targetGroupName][currentSeedNum] : "";
-    const isValidRig = riggedCandidate && rosters[seedKey].includes(riggedCandidate) &&
+    
+    let isCandidateInRoster = false;
+    for (let s = 1; s <= currentSeedNum; s++) {
+      if (rosters['seed' + s] && rosters['seed' + s].includes(riggedCandidate)) {
+        isCandidateInRoster = true;
+        break;
+      }
+    }
+    const isValidRig = riggedCandidate && isCandidateInRoster &&
                        (!excludeCheckbox.checked || !excludedStudents.includes(riggedCandidate));
     
     if (isValidRig) {
