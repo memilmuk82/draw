@@ -1,3 +1,14 @@
+// 사용자 입력을 HTML 문자열에 삽입할 때 마크업으로 해석되지 않도록 이스케이프한다.
+function escapeHtml(value) {
+  return String(value).replace(/[&<>'"]/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    "'": '&#39;',
+    '"': '&quot;'
+  })[character]);
+}
+
 // --- UCL SYNTHESIZER ENGINE (Web Audio API) ---
 class UCLSoundEngine {
   constructor() {
@@ -583,15 +594,15 @@ function updateUI() {
         isDrawn ? 'opacity-30 line-through' : 'text-slate-200 hover:border-indigo-500/20'
       }`;
       badge.innerHTML = `
-        <span class="font-bold truncate max-w-[80px]">${name}</span>
+        <span class="font-bold truncate max-w-[80px]">${escapeHtml(name)}</span>
         <div class="flex items-center space-x-1.5">
-          <select class="change-seed-select bg-slate-950 border border-indigo-950/80 text-slate-300 rounded px-1 py-0.5 text-[9px] focus:outline-none" data-name="${name}">
+          <select class="change-seed-select bg-slate-950 border border-indigo-950/80 text-slate-300 rounded px-1 py-0.5 text-[9px] focus:outline-none" data-name="${escapeHtml(name)}">
             <option value="1" ${activeRosterSeed === 1 ? 'selected' : ''}>1시드</option>
             <option value="2" ${activeRosterSeed === 2 ? 'selected' : ''}>2시드</option>
             <option value="3" ${activeRosterSeed === 3 ? 'selected' : ''}>3시드</option>
             <option value="4" ${activeRosterSeed === 4 ? 'selected' : ''}>4시드</option>
           </select>
-          <button class="remove-student-btn text-slate-500 hover:text-red-400 transition-colors" data-name="${name}">
+          <button class="remove-student-btn text-slate-500 hover:text-red-400 transition-colors" data-name="${escapeHtml(name)}">
             <i class="fa-solid fa-xmark text-[9px]"></i>
           </button>
         </div>
@@ -698,8 +709,8 @@ function updateUI() {
 
       card.innerHTML = `
         <div class="flex items-center space-x-2">
-          <div class="w-6 h-6 rounded-full bg-indigo-950 flex items-center justify-center text-[10px] text-indigo-400 font-bold border border-indigo-500/20">${name[0]}</div>
-          <span class="text-xs font-bold text-slate-100">${name}</span>
+          <div class="w-6 h-6 rounded-full bg-indigo-950 flex items-center justify-center text-[10px] text-indigo-400 font-bold border border-indigo-500/20">${escapeHtml(name[0] || '')}</div>
+          <span class="text-xs font-bold text-slate-100">${escapeHtml(name)}</span>
         </div>
         <span class="text-[9px] bg-slate-800 text-slate-400 font-mono px-1.5 py-0.5 rounded">${badgeLabel}</span>
       `;
@@ -735,7 +746,7 @@ targetDest = `${uclGroups[groupIdx]} (시드 ${seedIndex})`;
       row.innerHTML = `
         <div class="flex items-center space-x-1.5">
           <span class="font-mono text-amber-500 text-[10px]">${logIdx}.</span>
-          <span class="font-bold text-slate-300">${name}</span>
+          <span class="font-bold text-slate-300">${escapeHtml(name)}</span>
         </div>
         <span class="text-[10px] text-slate-500 font-mono font-bold">${targetDest}</span>
       `;
@@ -797,14 +808,14 @@ targetDest = `${uclGroups[groupIdx]} (시드 ${seedIndex})`;
           slotsHtml += `
             <div class="flex justify-between items-center bg-amber-500/10 px-2 py-1 rounded-lg border border-amber-500/20 text-xs">
               <span class="text-amber-400 font-bold text-[9px]">👑 시드 1</span>
-              <span class="text-amber-200 font-black truncate max-w-[100px]">${studentName}</span>
+              <span class="text-amber-200 font-black truncate max-w-[100px]">${escapeHtml(studentName)}</span>
             </div>
           `;
         } else {
           slotsHtml += `
             <div class="flex justify-between items-center bg-slate-900/60 px-2 py-1 rounded-lg border border-indigo-900/20 text-xs">
               <span class="text-slate-400 text-[9px]">시드 ${s + 1}</span>
-              <span class="text-slate-200 font-bold truncate max-w-[100px]">${studentName}</span>
+              <span class="text-slate-200 font-bold truncate max-w-[100px]">${escapeHtml(studentName)}</span>
             </div>
           `;
         }
@@ -839,7 +850,7 @@ targetDest = `${uclGroups[groupIdx]} (시드 ${seedIndex})`;
         orderDiv.innerHTML = `
           <div class="absolute -top-6 -right-6 w-12 h-12 bg-indigo-500/10 rounded-full blur-xl pointer-events-none"></div>
           <span class="text-[10px] text-amber-400 font-bold uppercase tracking-widest font-mono mb-2">${index + 1}순위 발표</span>
-          <span class="text-lg font-black text-slate-100">${name}</span>
+          <span class="text-lg font-black text-slate-100">${escapeHtml(name)}</span>
         `;
         boardContainer.appendChild(orderDiv);
       });
@@ -1281,7 +1292,7 @@ function updateRiggingModalUI() {
         let selectOptions = `<option value="">[랜덤]</option>`;
         seedList.forEach(name => {
           const isSelected = name === currentSelected ? 'selected' : '';
-          selectOptions += `<option value="${name}" ${isSelected}>${name}</option>`;
+          selectOptions += `<option value="${escapeHtml(name)}" ${isSelected}>${escapeHtml(name)}</option>`;
         });
 
         htmlContent += `
@@ -1331,7 +1342,7 @@ function updateIndividualRiggingUI() {
     let selectOptions = `<option value="">[랜덤]</option>`;
     allStudents.forEach(name => {
       const isSelected = name === individualRigQueue[i] ? 'selected' : '';
-      selectOptions += `<option value="${name}" ${isSelected}>${name}</option>`;
+      selectOptions += `<option value="${escapeHtml(name)}" ${isSelected}>${escapeHtml(name)}</option>`;
     });
 
     row.innerHTML = `
